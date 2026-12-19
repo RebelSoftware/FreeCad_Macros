@@ -18,9 +18,9 @@
 #   PreferredLength (paper mm), AutoLength, BarLength (real mm), Unit,
 #   Divisions, BarHeight (paper mm), TextSize (paper mm), ShowScaleText.
 #
-# Requires the companion module TechDrawScaleBar.py in the same Macro folder
-# (it is installed there alongside this macro).  Running TechDrawScaleBar.py
-# directly also works - it creates the scale bar too.
+# Requires the companion package folder CreateTechDrawScaleBar/ next to this
+# macro, containing TechDrawScaleBar.py (installed alongside the macro by the
+# Addon Manager).
 #
 # Tested with FreeCAD 26.3.
 # ============================================================================
@@ -38,7 +38,7 @@ __Help__ = 'Open/activate a TechDraw page and run the macro. The scale bar is pl
 __Status__ = 'Stable'
 __Requires__ = 'FreeCAD >= 1.1'
 __Communication__ = 'https://forum.freecad.org/viewforum.php?f=na'
-__Files__ = 'TechDrawScaleBar.py'
+__Files__ = 'CreateTechDrawScaleBar/__init__.py,CreateTechDrawScaleBar/TechDrawScaleBar.py'
 
 import os
 import sys
@@ -55,12 +55,12 @@ except NameError:
     pass
 
 try:
-    import TechDrawScaleBar
+    from CreateTechDrawScaleBar import TechDrawScaleBar
 except Exception as _exc:
     _message = (
         "The helper module TechDrawScaleBar.py could not be imported.\n\n"
-        "Keep TechDrawScaleBar.py in the same FreeCAD Macro folder as this "
-        "macro.\n\n{}".format(_exc)
+        "Keep the CreateTechDrawScaleBar folder next to this macro in the "
+        "FreeCAD Macro folder.\n\n{}".format(_exc)
     )
     try:
         from PySide6 import QtWidgets

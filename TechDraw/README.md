@@ -7,6 +7,8 @@ whose scale type is set to **Page**, so it always matches the page scale. When t
 page scale changes, the bar, its labels and the drawing scale caption are regenerated
 automatically.
 
+![TechDraw scale bar example](CreateTechDrawScaleBar/ksnip_20261219-145112.png)
+
 ## Features
 
 - Adds a scale bar to the active TechDraw page in one click.
@@ -24,15 +26,18 @@ automatically.
 ## Requirements
 
 - FreeCAD 1.1 or newer (tested with FreeCAD 26.3).
-- The companion module `TechDrawScaleBar.py` must be installed in the same Macro
-  folder as the macro.
+- The companion package folder `CreateTechDrawScaleBar/` must be installed next to
+  the macro in the Macro folder.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `CreateTechDrawScaleBar.FCMacro` | Macro to run from FreeCAD. |
-| `TechDrawScaleBar.py` | Companion module with the SVG generator and the persistent proxy. It is required for live updates and for restoring saved documents. It can also be run directly as a macro. |
+| `CreateTechDrawScaleBar/TechDrawScaleBar.py` | Companion module with the SVG generator and the persistent proxy. It is required for live updates and for restoring saved documents. |
+| `CreateTechDrawScaleBar/__init__.py` | Marks the companion folder as an importable package. |
+| `CreateTechDrawScaleBar/ksnip_20261219-145112.png` | Example scale bar screenshot used in this README. |
+| `README.md` | This documentation file. |
 
 ## Installation
 
@@ -43,10 +48,16 @@ Once this macro is available in the FreeCAD macros repository, install it from
 
 ### Manual installation
 
-Copy **both** files to your FreeCAD Macro folder:
+Copy `CreateTechDrawScaleBar.FCMacro` and the whole `CreateTechDrawScaleBar/`
+folder into your FreeCAD Macro folder. The resulting layout must look like this:
 
-- `CreateTechDrawScaleBar.FCMacro`
-- `TechDrawScaleBar.py`
+```text
+Macro/
+├── CreateTechDrawScaleBar.FCMacro
+└── CreateTechDrawScaleBar/
+    ├── __init__.py
+    └── TechDrawScaleBar.py
+```
 
 Typical Macro folders:
 
@@ -89,13 +100,13 @@ page through `ScaleType = "Page"`. The generated SVG is sized in real-world unit
 the current page scale, so the combo of view scale and page scale displays the bar at
 the intended paper size.
 
-The proxy stored in `TechDrawScaleBar.py` rebuilds the SVG whenever the object is
-recomputed. Changing the page scale marks the scale bar for recompute,
-which refreshes the labels, divisions, units and scale caption.
+The proxy stored in `CreateTechDrawScaleBar/TechDrawScaleBar.py` rebuilds the SVG
+whenever the object is recomputed. Changing the page scale marks the scale bar for
+recompute, which refreshes the labels, divisions, units and scale caption.
 
-Because the proxy lives in the companion module, keep `TechDrawScaleBar.py` with the
-macro and leave both file names unchanged so saved documents can restore the live
-scale bar when reopened.
+Because the proxy lives in the companion package, keep the
+`CreateTechDrawScaleBar/` folder next to the macro and leave the file names
+unchanged so saved documents can restore the live scale bar when reopened.
 
 ## Examples
 
@@ -113,8 +124,8 @@ scale bar when reopened.
 - The macro uses the page's document, so it also works when several documents are
   open.
 - The scale bar is a view on a TechDraw page; it is not a 3D object.
-- `TechDrawScaleBar.py` can be run directly as a macro and creates the same scale
-  bar; running `CreateTechDrawScaleBar.FCMacro` is the intended entry point.
+- `CreateTechDrawScaleBar.FCMacro` is the entry point; the files in
+  `CreateTechDrawScaleBar/` are supporting files and must not be removed or renamed.
 
 ## Author and license
 
