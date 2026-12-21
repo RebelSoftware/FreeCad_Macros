@@ -10,6 +10,7 @@ the same way over time.
 
 | Macro | Category | Description |
 |---|---|---|
+| [Align Section Plane to View](BIM/README.md) | BIM | Aligns selected BIM section planes to the current 3D view. |
 | [TechDraw Scale Bar](TechDraw/README.md) | TechDraw | Adds a live scale bar to the active TechDraw page that follows the page scale. |
 
 ### TechDraw Scale Bar
@@ -27,10 +28,24 @@ changes.
 See [TechDraw/README.md](TechDraw/README.md) for requirements, installation,
 usage, editable properties and technical details.
 
+### Align Section Plane to View
+
+The **Align Section Plane to View** macro moves and rotates one or more selected BIM
+section planes so they match the current 3D view. Frame the area you want to section
+using the normal 3D navigation, select the section plane(s), and run the macro. The
+section plane is positioned at the viewpoint and oriented to match the camera, so the
+section reproduces the view on screen.
+
+See [BIM/README.md](BIM/README.md) for requirements, installation, usage and
+technical details.
+
 ## Repository layout
 
 ```text
 .
+├── BIM/
+│   ├── AlignSectionPlaneToView.FCMacro
+│   └── README.md
 └── TechDraw/
     ├── CreateTechDrawScaleBar.FCMacro
     ├── CreateTechDrawScaleBar/
@@ -48,5 +63,6 @@ available.
 ## License
 
 Each macro states its own license in its metadata. The currently included
-[TechDraw Scale Bar](TechDraw/README.md) macro is licensed under
+[Align Section Plane to View](BIM/README.md) and
+[TechDraw Scale Bar](TechDraw/README.md) macros are licensed under
 LGPL-2.1-or-later.

@@ -1,0 +1,255 @@
+# -*- coding: utf-8 -*-
+# ============================================================================
+# FreeCAD Macro: Align Section Plane to View
+# ============================================================================
+# Aligns one or more selected BIM Section Plane objects (Arch_SectionPlane /
+# "SectionPlane" proxy) with the current 3D view.
+#
+# The section plane is placed at the viewpoint of the current 3D view so that
+# it reproduces what the user sees on screen (nothing in front of the camera
+# is cut away), and oriented so its screen axes match the camera:
+#   - local +X = camera right
+#   - local +Y = camera up
+#   - local +Z = towards the camera, so the section is viewed along the
+#     current view direction, exactly as the camera sees it
+#
+# Positioning:
+#   - Perspective view: at the camera position.
+#   - Orthographic view: FreeCAD keeps the orthographic camera node close to
+#     the view centre, so its position is not the viewing distance. Instead
+#     the plane is placed just on the viewer's side of the nearest visible
+#     geometry, on the screen-centre line, matching the orthographic view.
+#
+# Workflow:
+#   1. Orbit, pan and zoom the 3D view to frame the view you want.
+#   2. Select one or more Section Plane objects (BIM workbench).
+#   3. Run this macro.
+#
+# Requirements: FreeCAD 1.1 or newer with the BIM workbench.
+# Tested with FreeCAD 26.3.
+# ============================================================================
+
+__Name__ = 'Align Section Plane to View'
+__Comment__ = 'Aligns selected BIM section planes to the current 3D view'
+__Author__ = 'Chris Hamono'
+__Version__ = '1.0.0'
+__Date__ = '2026-12-21'
+__License__ = 'LGPL-2.1-or-later'
+__Web__ = 'https://github.com/FreeCAD/FreeCAD-macros/tree/master/BIM'
+__Wiki__ = 'https://wiki.freecad.org/Macro_AlignSectionPlaneToView'
+__Icon__ = ''
+__Help__ = 'Frame the desired view in 3D, select one or more BIM section planes and run the macro.'
+__Status__ = 'Stable'
+__Requires__ = 'FreeCAD >= 1.1'
+__Communication__ = ''
+__Files__ = ''
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+try:
+    from PySide2 import QtWidgets
+except ImportError:
+    try:
+        from PySide import QtWidgets
+    except ImportError:
+        from PySide6 import QtWidgets
+
+
+TITLE = "Align Section Plane to View"
+
+
+def _warn(message):
+    """Show an error to the user (dialog in the GUI, console otherwise)."""
+    if getattr(App, "GuiUp", False) and hasattr(Gui, "getMainWindow"):
+        QtWidgets.QMessageBox.warning(None, TITLE, message)
+    else:
+        App.Console.PrintError(message + "\n")
+
+
+def _is_section_plane(obj):
+    """Return True if *obj* is a BIM/Arch Section Plane."""
+    proxy = getattr(obj, "Proxy", None)
+    if getattr(proxy, "Type", None) == "SectionPlane":
+        return True
+    try:
+        import Draft
+
+        return Draft.getType(obj) == "SectionPlane"
+    except Exception:
+        return False
+
+
+def _selected_section_planes():
+    """Return the selected section plane objects, without duplicates."""
+    try:
+        selected = Gui.Selection.getSelection()
+    except Exception:
+        return []
+
+    planes = []
+    seen = set()
+    for obj in selected:
+        if obj is None or obj.Name in seen:
+            continue
+        if _is_section_plane(obj):
+            planes.append(obj)
+            seen.add(obj.Name)
+    return planes
+
+
+def _view_frame(view):
+    """Return the camera state of the active 3D view.
+
+    Returns (rotation, position, direction, focal_point, camera_type).
+    """
+    rotation = view.getCameraOrientation()
+    camera = view.getCameraNode()
+    if camera is None:
+        raise RuntimeError("The active view has no camera.")
+
+    position = App.Vector(*camera.position.getValue().getValue())
+    focal_distance = float(camera.focalDistance.getValue())
+    direction = rotation.multVec(App.Vector(0, 0, -1))
+    if direction.Length > 0:
+        direction.normalize()
+    focal_point = position + direction * focal_distance
+
+    try:
+        camera_type = view.getCameraType()
+    except Exception:
+        camera_type = (
+            "Orthographic" if hasattr(camera, "height") else "Perspective"
+        )
+    return rotation, position, direction, focal_point, camera_type
+
+
+def _visible_depth_range(doc, direction):
+    """Return (nearest, farthest) depth of visible geometry along *direction*.
+
+    Depths are dot products with *direction* (which points from the viewer
+    into the scene). Returns None when no visible bounding box is found.
+    """
+    nearest = None
+    farthest = None
+    dx, dy, dz = direction.x, direction.y, direction.z
+
+    for obj in doc.Objects:
+        if obj is None or _is_section_plane(obj):
+            continue
+        vobj = getattr(obj, "ViewObject", None)
+        if vobj is None or not getattr(vobj, "Visibility", True):
+            continue
+        try:
+            bb = vobj.getBoundingBox()
+        except Exception:
+            continue
+        if bb is None or not bb.isValid():
+            continue
+
+        for x in (bb.XMin, bb.XMax):
+            for y in (bb.YMin, bb.YMax):
+                for z in (bb.ZMin, bb.ZMax):
+                    depth = x * dx + y * dy + z * dz
+                    if nearest is None or depth < nearest:
+                        nearest = depth
+                    if farthest is None or depth > farthest:
+                        farthest = depth
+    if nearest is None:
+        return None
+    return nearest, farthest
+
+
+def _plane_position(doc, position, direction, focal_point, camera_type):
+    """Return the world-space point where the section plane should sit."""
+    if camera_type != "Orthographic":
+        # Perspective: the camera node position is the eye point.
+        return position
+
+    # Orthographic: FreeCAD's camera node is not at the viewing distance
+    # (zoom changes the view height, not the camera distance). Place the
+    # plane on the viewer's side of the nearest visible geometry, on the
+    # screen-centre line through the focal point.
+    depths = _visible_depth_range(doc, direction)
+    if depths is None:
+        return position
+    nearest, farthest = depths
+    margin = max((farthest - nearest) * 0.001, 0.01)
+    plane_depth = nearest - margin
+
+    focal_depth = focal_point.dot(direction)
+    return focal_point + direction * (plane_depth - focal_depth)
+
+
+def _set_global_placement(obj, placement):
+    """Set *placement* in world coordinates, respecting any parent placement."""
+    try:
+        parent = obj.getGlobalPlacement() * obj.Placement.inverse()
+        obj.Placement = parent.inverse() * placement
+    except (AttributeError, TypeError):
+        obj.Placement = placement
+
+
+def align_section_planes_to_view():
+    if not getattr(App, "GuiUp", False):
+        _warn("This macro must be run inside the FreeCAD GUI.")
+        return
+
+    doc = App.ActiveDocument
+    if doc is None:
+        _warn("No active document.")
+        return
+
+    if not hasattr(Gui, "ActiveDocument") or Gui.ActiveDocument is None:
+        _warn("No active 3D view.")
+        return
+
+    view = Gui.ActiveDocument.ActiveView
+    if view is None or not hasattr(view, "getCameraOrientation"):
+        _warn("No active 3D view.")
+        return
+
+    planes = _selected_section_planes()
+    if not planes:
+        _warn(
+            "No BIM Section Plane selected.\n\n"
+            "Select one or more Section Plane objects (BIM workbench) and "
+            "run the macro again."
+        )
+        return
+
+    try:
+        rotation, position, direction, focal_point, camera_type = _view_frame(view)
+    except Exception as exc:
+        _warn("Could not read the camera state:\n{}".format(exc))
+        return
+
+    target = _plane_position(doc, position, direction, focal_point, camera_type)
+    placement = App.Placement(target, rotation)
+
+    doc.openTransaction(TITLE)
+    try:
+        for obj in planes:
+            _set_global_placement(obj, placement)
+        doc.recompute()
+        doc.commitTransaction()
+    except Exception as exc:
+        doc.abortTransaction()
+        _warn("Failed to align the section plane(s):\n{}".format(exc))
+        return
+
+    count = len(planes)
+    App.Console.PrintMessage(
+        "Aligned {} section plane{} to the current view\n"
+        "  position: ({:.3f}, {:.3f}, {:.3f})\n".format(
+            count,
+            "" if count == 1 else "s",
+            target.x,
+            target.y,
+            target.z,
+        )
+    )
+
+
+if __name__ == "__main__":
+    align_section_planes_to_view()
